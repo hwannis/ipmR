@@ -605,6 +605,33 @@ ipm_ui <- page_navbar(
         fluidRow(column(3, uiOutput("tt_team_ui")), column(3, uiOutput("tt_ds_ui")),
                  column(4, div(style = "padding-top:32px", downloadButton("tt_dl", "Download this team's flag tables (Word)")))),
         uiOutput("tt_tables")),
+      nav_panel("Answer-pattern checks (trial)", value = "uniform",
+        explain("Three trial checks for questionnaires filled in without asking, each looking at one way of doing it: recording the team's usual answer (too-uniform answers), copying one's own earlier questionnaires (near-copies), and skipping sections by answering 'no' to filter questions (fewer answers). They are shown here on their own while they are being tried; they are not yet part of the briefing, the scorecard or the action plan.",
+                "Start with the summary: interviewers raised by any check. Open the check's tab to see the score of every interviewer and, by clicking one, what drives it. Then check a few of their questionnaires (back-checks, re-interviews or observation) before drawing conclusions. A high score is a reason to check, not proof of fabrication."),
+        uiOutput("trial_summary"),
+        navset_underline(id = "trial_tabs",
+          nav_panel("Too-uniform answers", value = "uni",
+            uiOutput("uni_kpis"),
+            plotOutput("uni_plot", height = "420px"),
+            div(class = "howto", tags$b("How to read: "), "One dot per interviewer, grouped by team. The score says how far the interviewer is from the other interviewers of the survey in recording the team's most common answer (0 = typical; 3.5 or more, above the red line = raised). Negative scores (more varied answers than team-mates) are not a problem in themselves."),
+            tags$h5(class = "sch", "Interviewers (highest score first)"), DT::DTOutput("uni_dt"),
+            uiOutput("uni_detail"),
+            uiOutput("uni_method")),
+          nav_panel("Near-copies", value = "cop",
+            uiOutput("cop_kpis"),
+            plotOutput("cop_plot", height = "420px"),
+            div(class = "howto", tags$b("How to read: "), "One dot per interviewer, grouped by team. The score says how much more alike the interviewer's questionnaires are than those of the other interviewers of the survey (0 = typical; 3.5 or more, above the red line = raised). Questionnaires of the same area are naturally alike, so look at the size of the gap, not only at the match."),
+            tags$h5(class = "sch", "Interviewers (highest score first)"), DT::DTOutput("cop_dt"),
+            uiOutput("cop_detail"),
+            uiOutput("cop_method")),
+          nav_panel("Fewer answers", value = "few",
+            uiOutput("few_kpis"),
+            plotOutput("few_plot", height = "420px"),
+            div(class = "howto", tags$b("How to read: "), "One dot per interviewer, grouped by team. The score says how far below the other interviewers of the survey the interviewer is in questions answered per questionnaire, compared with team-mates (0 = typical; 3.5 or more, above the red line = raised: fewer answers)."),
+            tags$h5(class = "sch", "Interviewers (highest score first)"), DT::DTOutput("few_dt"),
+            uiOutput("few_detail"),
+            uiOutput("few_method"))),
+        uiOutput("trial_test")),
       nav_panel("Data & questionnaires", value = "dsum",
         explain("Records, dates and interviewers per dataset, and completed questionnaires per team and day.", "Check that all datasets were analysed and that the dates and number of interviewers look right."),
         div(style = "margin-bottom:8px", actionButton("dsum_read", tagList(icon("wand-magic-sparkles"), "Read these tables with AI"), class = "btn-sm btn-outline-primary")),
@@ -1743,6 +1770,167 @@ ipm_server <- function(input, output, session) {
                                       `x survey rate` = round(ratio, 1), `Team % flagged` = round(team_rate, 1), Signs = signals, `Sign types` = signal_types)],
                   rownames = FALSE, filter = "top", fillContainer = FALSE, options = list(pageLength = 15, scrollX = TRUE))
   })
+
+  # ---------- results: too-uniform answers (trial) ----------
+  uni <- reactive({ u <- rv$res$uniform; req(u, nrow(u$interviewers)); u })
+  output$uni_kpis <- renderUI({
+    u <- rv$res$uniform
+    if (is.null(u)) return(div(class = "small-note", "No score: run the analysis with the flag analysis on, and at least 5 interviewers with 20 questions or more in the flag period."))
+    s <- u$interviewers; st <- u$settings
+    k <- function(v, l, col = cyan) div(style = "display:inline-block; margin-right:40px", div(class = "bignum", style = paste0("color:", col), v), div(class = "small-note", l))
+    div(k(sum(s$raised), sprintf("interviewers raised (score %s or more)", st$threshold), prio_col[["High"]]),
+        k(nrow(s), "interviewers scored"), k(sum(u$used$questions), "questions used"), k(st$period, "flag period"))
+  })
+  output$uni_plot <- renderPlot({ u <- uni(); s <- copy(u$interviewers); th <- u$settings$threshold
+    s[, team_label := factor(team_label, levels = unique(s[order(team), team_label]))]
+    ggplot2::ggplot(s, ggplot2::aes(x = team_label, y = score)) +
+      ggplot2::geom_hline(yintercept = 0, colour = "grey60") +
+      ggplot2::geom_hline(yintercept = th, colour = "#E2231A", linewidth = 0.7) +
+      ggplot2::geom_point(ggplot2::aes(colour = raised), size = 2.4, alpha = 0.8, position = ggplot2::position_jitter(width = 0.15, height = 0, seed = 1)) +
+      ggplot2::geom_text(data = s[raised == TRUE], ggplot2::aes(label = interviewer), size = 3.2, vjust = -0.9) +
+      ggplot2::scale_colour_manual(values = c(`FALSE` = "#1CABE2", `TRUE` = "#E2231A"), guide = "none") +
+      ggplot2::labs(x = NULL, y = "Score (robust z)", title = "Too-uniform answers by interviewer",
+                    subtitle = sprintf("Flag period %s; red line = %s", u$settings$period, th)) +
+      ggplot2::theme_minimal(base_size = 12) + ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 60, hjust = 1), panel.grid.minor = ggplot2::element_blank())
+  })
+  uni_tab <- reactive({ s <- uni()$interviewers
+    s[, .(Team = team_label, Interviewer = interviewer, Score = round(score, 1), Raised = ifelse(raised, "yes", ""), Questions = questions, Answers = answers,
+          `% common answer` = round(pct_common, 1), `% expected from team-mates` = round(pct_expected, 1), `Z (before comparison)` = round(Z, 1))] })
+  output$uni_dt <- DT::renderDT({
+    DT::datatable(uni_tab(), rownames = FALSE, selection = "single", filter = "top", fillContainer = FALSE, options = list(pageLength = 15, scrollX = TRUE)) |>
+      DT::formatStyle("Score", color = DT::styleInterval(uni()$settings$threshold - 1e-9, c("inherit", prio_col[["High"]])), fontWeight = "bold")
+  })
+  output$uni_detail <- renderUI({ u <- uni(); i <- input$uni_dt_rows_selected
+    if (!length(i)) return(div(class = "small-note", style = "margin:8px 0", "Click an interviewer in the table to see what drives the score."))
+    iv <- u$interviewers$interv[i]; h <- u$interviewers[i]
+    m <- u$modules[interv == iv][order(-z)][, .(Dataset = dataset, Module = module, Questions = questions, Answers = answers,
+              `% common answer` = round(100 * common / answers, 1), `% expected` = round(100 * expected / answers, 1), `z of the module` = round(z, 1))]
+    q <- u$questions[interv == iv][order(-d)][seq_len(min(.N, 15))][, .(Dataset = dataset, Question = question, Label = substr(label, 1, 70), `Common answer` = common_answer,
+              Answers = n, `Common (interviewer)` = o, `Expected` = round(e, 1), `Team-mates % common` = round(100 * q, 0))]
+    tagList(tags$h5(class = "sch", sprintf("Interviewer %s, team %s: score %.1f", h$interviewer, h$team_label, h$score)),
+      div(class = "small-note", sprintf("Recorded the team's most common answer in %.1f%% of %s answers; team-mates' rates would give %.1f%%.", h$pct_common, format(h$answers, big.mark = ","), h$pct_expected)),
+      tags$b("By module (highest first)"), renderTable(m, na = "", digits = 1),
+      tags$b("Questions where the interviewer is most above team-mates"), renderTable(q, na = "", digits = 1))
+  })
+  output$uni_method <- renderUI({ st <- rv$res$uniform$settings %||% list(threshold = 3.5, min_questions = 20, max_values = 15, min_answers = 3)
+    card(card_header("How the score is calculated"),
+      tags$p(tags$b("Data. "), "Completed interviews of the flag period (Setup), in every questionnaire with flag modules. Each question of those modules is used on its own if it is a number with between 2 and ",
+             st$max_values, " different answers recorded in the period (yes/no and categorical questions; \"don't know\" and missing codes count as answers). Left out: questions with a single answer, questions with more answers (ages, counts, minutes, measurements), text answers, the cover panel (ids, dates, times, result) and the variables ignored in Setup."),
+      tags$p(tags$b("Step 1, one question in one team. "), "m = the team's most common answer to the question. For an interviewer with at least ", st$min_answers, " answers to it:"),
+      tags$ul(tags$li("n = the interviewer's answers, o = how many of them are m;"),
+              tags$li("q = the share of m among the team-mates' answers;"),
+              tags$li("gap d = o − n·q (more common answers than team-mates would give), chance variance v = n·q·(1 − q).")),
+      tags$p(tags$b("Step 2, all questions. "), "Z = Σd / √Σv over all the questions of the interviewer. One question says little; an interviewer who fills in the usual answer is a little above team-mates on hundreds of questions, and the gaps add up. For an honest interviewer they go both ways and cancel out."),
+      tags$p(tags$b("Step 3, compared with the other interviewers. "), "Answers to related questions move together, so Z is not a test on its own. It is compared with the other interviewers of the survey: score = (Z − median Z) / MAD(Z), with the median absolute deviation scaled to a standard deviation (×1.4826), which is not pulled by a few extreme interviewers. Only interviewers with at least ",
+             st$min_questions, " questions get a score; an interviewer is raised at ", st$threshold, " or more."),
+      tags$p(tags$b("Example. "), "An interviewer asked 20 women and recorded \"No\" 18 times; team-mates recorded \"No\" for 70%. Expected 20 × 0.7 = 14, gap d = +4, v = 20 × 0.7 × 0.3 = 4.2."),
+      tags$p(tags$b("How it was tested. "), "On 34 MICS6 and MICS7 surveys, run as on the last day of the busiest 3 weeks (21-day flag period). In each survey 5 interviewers without any issue were made to fill in the team's most common answer in 25%, 50% or 100% of their women's and under-5 questionnaires (typically 54 women and 24 children in 3 weeks); 2 draws, 340 planted fakers per level."),
+      tags$table(class = "table table-sm", style = "max-width:560px",
+        tags$thead(tags$tr(tags$th("Questionnaires faked"), tags$th("Caught by the current question flags"), tags$th("Caught by this score (3.5)"))),
+        tags$tbody(tags$tr(tags$td("25%"), tags$td("1%"), tags$td("12%")), tags$tr(tags$td("50%"), tags$td("7%"), tags$td("59%")), tags$tr(tags$td("100%"), tags$td("49%"), tags$td("87%")))),
+      tags$p("In the original data, 14 of 3,137 interviewers scored 3.5 or more (median 0% per survey, at most 3%)."),
+      tags$p(tags$b("Limits. "), "It finds interviewers who lean on the usual answer. An interviewer who invents varied answers looks normal, and so does one who skips modules by answering \"no\" to filter questions (see Fewer answers) or copies earlier questionnaires (see Near-copies). It is weaker where most questions get the same answer from almost everyone or the questionnaire is short. The team's most common answer includes the interviewer's own answers. Team-mates who all fill in answers the same way cannot be told apart from the team."))
+  })
+
+  # ---------- results: near-copies and fewer answers (trial), summary of the three checks ----------
+  trial_kpis <- function(u, none, what) {
+    if (is.null(u)) return(div(class = "small-note", none))
+    s <- u$interviewers; st <- u$settings
+    k <- function(v, l, col = cyan) div(style = "display:inline-block; margin-right:40px", div(class = "bignum", style = paste0("color:", col), v), div(class = "small-note", l))
+    div(k(sum(s$raised), sprintf("interviewers raised (score %s or more)", st$threshold), prio_col[["High"]]),
+        k(nrow(s), "interviewers scored"), k(paste(st$datasets, collapse = ", "), what), k(st$period, "flag period"))
+  }
+  trial_plot <- function(u, title) { s <- copy(u$interviewers); th <- u$settings$threshold
+    s[, team_label := factor(team_label, levels = unique(s[order(team), team_label]))]
+    ggplot2::ggplot(s, ggplot2::aes(x = team_label, y = score)) +
+      ggplot2::geom_hline(yintercept = 0, colour = "grey60") +
+      ggplot2::geom_hline(yintercept = th, colour = "#E2231A", linewidth = 0.7) +
+      ggplot2::geom_point(ggplot2::aes(colour = raised), size = 2.4, alpha = 0.8, position = ggplot2::position_jitter(width = 0.15, height = 0, seed = 1)) +
+      ggplot2::geom_text(data = s[raised == TRUE], ggplot2::aes(label = interviewer), size = 3.2, vjust = -0.9) +
+      ggplot2::scale_colour_manual(values = c(`FALSE` = "#1CABE2", `TRUE` = "#E2231A"), guide = "none") +
+      ggplot2::labs(x = NULL, y = "Score (robust z)", title = title, subtitle = sprintf("Flag period %s; red line = %s", u$settings$period, th)) +
+      ggplot2::theme_minimal(base_size = 12) + ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 60, hjust = 1), panel.grid.minor = ggplot2::element_blank())
+  }
+  trial_dt <- function(tab, th) DT::datatable(tab, rownames = FALSE, selection = "single", filter = "top", fillContainer = FALSE, options = list(pageLength = 15, scrollX = TRUE)) |>
+    DT::formatStyle("Score", color = DT::styleInterval(th - 1e-9, c("inherit", prio_col[["High"]])), fontWeight = "bold")
+  ds_name <- function(x) vapply(x, function(n) rv$res$cfg$datasets[[n]]$label %||% n, "")
+
+  cop <- reactive({ u <- rv$res$copycheck; req(u, nrow(u$interviewers)); u })
+  output$cop_kpis <- renderUI(trial_kpis(rv$res$copycheck, "No score: run the analysis with the flag analysis on, and at least 5 interviewers with 5 completed questionnaires or more in the flag period.", "questionnaires compared"))
+  output$cop_plot <- renderPlot(trial_plot(cop(), "Near-copies of questionnaires by interviewer"))
+  cop_tab <- reactive({ s <- cop()$interviewers
+    s[, .(Team = team_label, Interviewer = interviewer, Score = round(score, 1), Raised = ifelse(raised, "yes", ""), Questionnaires = questionnaires,
+          `Closest match, mean %` = round(match, 1), `Closest match, highest %` = round(max_match, 1), `Questionnaires 90%+ alike` = over90)] })
+  output$cop_dt <- DT::renderDT(trial_dt(cop_tab(), cop()$settings$threshold))
+  output$cop_detail <- renderUI({ u <- cop(); i <- input$cop_dt_rows_selected
+    if (!length(i)) return(div(class = "small-note", style = "margin:8px 0", "Click an interviewer in the table to see the questionnaires behind the score."))
+    h <- u$interviewers[i]
+    m <- u$datasets[interv == h$interv][, .(Questionnaire = ds_name(dataset), Completed = questionnaires, Questions = questions,
+              `Closest match, mean %` = round(match, 1), `Closest match, highest %` = round(max_match, 1), `90%+ alike` = over90)]
+    tagList(tags$h5(class = "sch", sprintf("Interviewer %s, team %s: score %.1f", h$interviewer, h$team_label, h$score)),
+      div(class = "small-note", sprintf("On average a questionnaire of this interviewer has %.1f%% of its answers identical to the interviewer's most similar other questionnaire; the typical interviewer of the survey has %.1f%%.", h$match, u$settings$median)),
+      renderTable(m, na = "", digits = 1))
+  })
+  output$cop_method <- renderUI({ st <- rv$res$copycheck$settings %||% list(threshold = 3.5, min_records = 5, min_vars = 20, max_values = 15)
+    card(card_header("How the score is calculated"),
+      tags$p(tags$b("Data. "), "Completed questionnaires of the flag period, in the women's and under-5 questionnaires (the ones tested; other surveys: all questionnaires with flag modules). Questions as for Too-uniform answers: flag modules, numbers with 2 to ", st$max_values,
+             " different answers, without the cover panel. A questionnaire type is used when it has at least ", st$min_vars, " such questions, and an interviewer when they have at least ", st$min_records, " completed questionnaires of it."),
+      tags$p(tags$b("Step 1, one questionnaire. "), "It is compared with every other questionnaire of the same interviewer in the period: match = share of the questions with the same answer (a question left empty in both counts as the same). The closest match is kept."),
+      tags$p(tags$b("Step 2, the interviewer. "), "Mean of the closest matches over the interviewer's questionnaires (weighted by questionnaires when there are several types)."),
+      tags$p(tags$b("Step 3, compared with the other interviewers. "), "score = (mean − median of the interviewers) / MAD, as for Too-uniform answers; raised at ", st$threshold, " or more."),
+      tags$p(tags$b("Limits. "), "Households and women of the same area are alike, so matches of 70-90% are normal; the check looks for interviewers well above the others. A copied questionnaire that was then changed a lot looks normal, and so does one copied from another interviewer's questionnaire."))
+  })
+
+  few <- reactive({ u <- rv$res$fewercheck; req(u, nrow(u$interviewers)); u })
+  output$few_kpis <- renderUI(trial_kpis(rv$res$fewercheck, "No score: run the analysis with the flag analysis on, and at least 5 interviewers with 5 completed questionnaires or more in the flag period.", "questionnaires compared"))
+  output$few_plot <- renderPlot(trial_plot(few(), "Fewer answers than team-mates by interviewer"))
+  few_tab <- reactive({ s <- few()$interviewers
+    s[, .(Team = team_label, Interviewer = interviewer, Score = round(score, 1), Raised = ifelse(raised, "yes", ""), Questionnaires = questionnaires,
+          `Answers, % of team-mates` = round(pct_of_team, 1))] })
+  output$few_dt <- DT::renderDT(trial_dt(few_tab(), few()$settings$threshold))
+  output$few_detail <- renderUI({ u <- few(); i <- input$few_dt_rows_selected
+    if (!length(i)) return(div(class = "small-note", style = "margin:8px 0", "Click an interviewer in the table to see the questionnaires behind the score."))
+    h <- u$interviewers[i]
+    m <- u$datasets[interv == h$interv][, .(Questionnaire = ds_name(dataset), Completed = questionnaires, Questions = questions,
+              `Answered per questionnaire` = round(answered, 1), `Team-mates` = round(team_answered, 1), `% of team-mates` = round(100 * ratio, 1))]
+    tagList(tags$h5(class = "sch", sprintf("Interviewer %s, team %s: score %.1f", h$interviewer, h$team_label, h$score)),
+      div(class = "small-note", sprintf("This interviewer's questionnaires have %.1f%% of the answers of team-mates' questionnaires; the typical interviewer of the survey has %.1f%%.", h$pct_of_team, 100 * u$settings$median)),
+      renderTable(m, na = "", digits = 1))
+  })
+  output$few_method <- renderUI({ st <- rv$res$fewercheck$settings %||% list(threshold = 3.5, min_records = 5, min_vars = 20, max_values = 15)
+    card(card_header("How the score is calculated"),
+      tags$p(tags$b("Data. "), "Same questionnaires and questions as Near-copies. An interviewer is used when they have at least ", st$min_records, " completed questionnaires of a type and team-mates with questionnaires of that type."),
+      tags$p(tags$b("Step 1, one questionnaire. "), "answered = the number of those questions with an answer (not empty). Skipping a section by answering \"no\" to its filter question leaves its follow-up questions empty."),
+      tags$p(tags$b("Step 2, the interviewer. "), "ratio = the interviewer's mean answered per questionnaire / the team-mates' mean (team-mates work in the same areas, so households are comparable). Weighted mean over the questionnaire types."),
+      tags$p(tags$b("Step 3, compared with the other interviewers. "), "score = (median ratio − ratio) / MAD, so fewer answers give a higher score; raised at ", st$threshold, " or more."),
+      tags$p(tags$b("Limits. "), "An interviewer whose households really have fewer eligible members or fewer events (a different area from team-mates) also has fewer answers. Skipping only one short section changes the count little. Interview length (Interview times) is a related check."))
+  })
+
+  output$trial_summary <- renderUI({ r <- rv$res
+    L <- list(`Too-uniform answers` = r$uniform, `Near-copies` = r$copycheck, `Fewer answers` = r$fewercheck)
+    L <- Filter(Negate(is.null), L)
+    if (!length(L)) return(div(class = "small-note", "No trial check could be computed: run the analysis with the flag analysis on."))
+    R <- rbindlist(lapply(names(L), function(n) L[[n]]$interviewers[raised == TRUE, .(team, team_label, interv, interviewer, check = sprintf("%s (%.1f)", n, score))]))
+    k <- function(v, l, col) div(style = "display:inline-block; margin-right:40px", div(class = "bignum", style = paste0("color:", col), v), div(class = "small-note", l))
+    head <- div(lapply(names(L), function(n) k(sum(L[[n]]$interviewers$raised), paste(n, "- raised"), prio_col[["High"]])),
+                k(if (nrow(R)) uniqueN(R$interv) else 0, "interviewers raised by any check", dark))
+    if (!nrow(R)) return(tagList(head, div(class = "small-note", "No interviewer is raised by these checks.")))
+    S <- R[, .(Checks = paste(check, collapse = "; ")), by = .(team, Team = team_label, Interviewer = interviewer)][order(team)][, team := NULL]
+    tagList(head, tags$h5(class = "sch", "Interviewers raised (check and score)"), renderTable(S, na = ""))
+  })
+  output$trial_test <- renderUI(card(card_header("How well the three checks work: test on 34 surveys"),
+    tags$p("On 34 MICS6 and MICS7 surveys, run as on the last day of the busiest 3 weeks, 5 interviewers per survey without any issue were made to fake 50% or 100% of their women's and under-5 questionnaires in one of six ways (2 draws, 340 planted fakers per row). % caught:"),
+    tags$table(class = "table table-sm", style = "max-width:900px",
+      tags$thead(tags$tr(lapply(c("How they faked", "Share faked", "Current question flags", "Too-uniform", "Near-copies", "Fewer answers", "Any of the three"), tags$th))),
+      tags$tbody(lapply(list(
+        c("Team's usual answer everywhere", "50%", "5", "33", "5", "0", "36"), c("", "100%", "48", "81", "60", "0", "86"),
+        c("Usual answer 70% of the time, otherwise real answers", "50%", "1", "9", "0", "0", "10"), c("", "100%", "17", "60", "5", "0", "62"),
+        c("Skips sections ('no' to filter questions)", "50%", "9", "0", "0", "4", "12"), c("", "100%", "23", "1", "4", "31", "47"),
+        c("Copies own questionnaires (5% changed)", "50%", "5", "0", "25", "3", "29"), c("", "100%", "24", "4", "51", "4", "63"),
+        c("Plausible answers drawn from real ones", "50% / 100%", "0", "0", "0", "0", "0"),
+        c("Usual answer in 3 modules only", "100%", "5", "10", "0", "0", "14")), function(v) tags$tr(lapply(v, tags$td))))),
+    tags$p("In the original data, of 3,194 interviewers, too-uniform answers raised 15, near-copies 4 and fewer answers 7 (current question flags: 1,073)."),
+    tags$p(tags$b("Reading. "), "Each check catches its own way of faking and together they catch about half or more of interviewers who fake all their questionnaires. Part-time faking is mostly missed, and faking with plausible, varied answers is not caught by any check of answer patterns: back-checks, observation and GPS or timing data remain needed.")))
 
   # ---------- results: AI action plan and questions ----------
   conn <- reactive({ id <- input$ai_conn %||% ""

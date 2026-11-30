@@ -1,5 +1,10 @@
 # ipmR (development version)
 
+**Answer-pattern checks, trial (0.9.0.9003)**
+* New Results tab **Answer-pattern checks (trial)** with three checks for questionnaires filled in without asking, each with its chart, interviewer table, details on click and the method: **Too-uniform answers** (the team's most common answer recorded more often than team-mates, over all flag-module questions), **Near-copies** (an interviewer's questionnaires much more alike than other interviewers'), **Fewer answers** (fewer questions answered per questionnaire than team-mates, as when sections are skipped by answering "no" to filter questions). An interviewer is raised at a robust z of 3.5 or more.
+* Tested on 34 MICS6/MICS7 surveys with planted fakers of six kinds: the three checks together catch 47-86% of interviewers faking all their questionnaires in the ways they target (current question flags: 17-48%), and raise 26 of 3,194 interviewers in the original data. Faking with plausible varied answers is not caught. The test results are shown in the tab.
+* The checks are computed with the flag analysis (`uniform_answers()`, `copy_answers()`, `fewer_answers()`); they are not yet used in the briefing, scorecard or action plan.
+
 **Loading the data (0.9.0.9002)**
 * **What was found** now says what each file is, recognised from its content (household questionnaire, household members, women, birth history, maternal mortality ...) and what it is linked to, and lists the usual MICS7 files not loaded with what is lost without them (e.g. "bh.sav (birth history): without it, no children ever born, birth history and under-5 deaths (F10, F11)"); files that are only used in some surveys (tn, fg, mm, mn) are listed apart (#86).
 * Only a linked file uploaded (e.g. bh.sav alone): instead of "No MICS questionnaire detected", the app says what the file is and what to add ("bh.sav is the birth history. Add wm.sav (women's questionnaire) and hh.sav (household questionnaire) ..."). A linked file whose questionnaire is missing (bh.sav without wm.sav) is flagged (#86).

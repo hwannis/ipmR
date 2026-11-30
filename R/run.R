@@ -37,7 +37,16 @@ run_ipm <- function(cfg, write = TRUE, progress = message, keep_data = TRUE) {
                week1_starts = format(p$stdates[[n]]), interviewers = uniqueN(x$interv), not_in_a_team = uniqueN(x[is.na(team), interv]),
                completed = if ("result" %in% names(x)) sum(x$result %in% cfg$options$interco) else NA_integer_,
                linked_to = cfg$datasets[[n]]$parent %||% "") }))
-  res <- list(cfg = cfg, prepared = if (keep_data) p, team_info = p$team_info, data_summary = dsum, outputs = outputs, issues = issues)
+  uni <- cop <- few <- NULL
+  if (isTRUE(cfg$outputs$flaganal)) {
+    trial <- function(f, what) { progress(paste0("Computing: ", what, " (trial)"))
+      tryCatch(f(p), error = function(e) { progress(sprintf("WARNING: %s skipped (%s)", what, conditionMessage(e))); NULL }) }
+    uni <- trial(uniform_answers, "too-uniform answers")
+    cop <- trial(copy_answers, "near-copies of questionnaires")
+    few <- trial(fewer_answers, "fewer answers than team-mates")
+  }
+  res <- list(cfg = cfg, prepared = if (keep_data) p, team_info = p$team_info, data_summary = dsum, outputs = outputs, issues = issues,
+              uniform = uni, copycheck = cop, fewercheck = few)
   rm(p)
   if (write) {
     progress("Writing report")
