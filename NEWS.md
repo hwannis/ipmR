@@ -1,5 +1,10 @@
 # ipmR (development version)
 
+**Answer-pattern checks, per questionnaire (0.9.0.9004)**
+* The checks are now optional and off by default: **Answer-pattern checks (trial)** under Advanced analysis (option `answer_checks`). When off, they are not computed and their Results tab is hidden.
+* **Near-copies** and **Fewer answers** now use every questionnaire with flag modules (household, members, women, men, children ...) and all their numeric questions (cover panel left out), with at least 10 records per interviewer and questionnaire. Each questionnaire is scored on its own and the interviewer keeps the highest score, so faking a single questionnaire is not hidden by the others. The interviewer table shows the questionnaire behind the score and the typical value.
+* Retested on 34 surveys: near-copies catches 37% of interviewers copying all their questionnaires and fewer answers 35% of those skipping sections (53% and 51% with the three checks together); in the original data they raise 18 and 34 of 3,194 interviewers (about 1%). A higher threshold would raise fewer but catch a third to a half fewer fakers; the test results are in the tab.
+
 **Answer-pattern checks, trial (0.9.0.9003)**
 * New Results tab **Answer-pattern checks (trial)** with three checks for questionnaires filled in without asking, each with its chart, interviewer table, details on click and the method: **Too-uniform answers** (the team's most common answer recorded more often than team-mates, over all flag-module questions), **Near-copies** (an interviewer's questionnaires much more alike than other interviewers'), **Fewer answers** (fewer questions answered per questionnaire than team-mates, as when sections are skipped by answering "no" to filter questions). An interviewer is raised at a robust z of 3.5 or more.
 * Tested on 34 MICS6/MICS7 surveys with planted fakers of six kinds: the three checks together catch 47-86% of interviewers faking all their questionnaires in the ways they target (current question flags: 17-48%), and raise 26 of 3,194 interviewers in the original data. Faking with plausible varied answers is not caught. The test results are shown in the tab.

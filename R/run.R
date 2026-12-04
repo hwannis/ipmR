@@ -38,7 +38,7 @@ run_ipm <- function(cfg, write = TRUE, progress = message, keep_data = TRUE) {
                completed = if ("result" %in% names(x)) sum(x$result %in% cfg$options$interco) else NA_integer_,
                linked_to = cfg$datasets[[n]]$parent %||% "") }))
   uni <- cop <- few <- NULL
-  if (isTRUE(cfg$outputs$flaganal)) {
+  if (isTRUE(cfg$outputs$flaganal) && isTRUE(cfg$options$answer_checks)) {
     trial <- function(f, what) { progress(paste0("Computing: ", what, " (trial)"))
       tryCatch(f(p), error = function(e) { progress(sprintf("WARNING: %s skipped (%s)", what, conditionMessage(e))); NULL }) }
     uni <- trial(uniform_answers, "too-uniform answers")

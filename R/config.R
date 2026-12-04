@@ -32,6 +32,7 @@ ipm_defaults <- function() {
     period_weeks_only    = FALSE,     # TRUE: descriptive charts (outputs 2-8) show only the weeks of the period of analysis
     stata_compat         = FALSE,     # TRUE: reproduce the Stata IPM numbers - period of start + days (one day more), records up to
                                       #   6 days before week 1 counted in week 1 (truncation), min. obs on records (overrides test_min_nonmissing)
+    answer_checks        = FALSE,     # TRUE: also run the trial answer-pattern checks (too-uniform, near-copies, fewer answers) with the flag analysis
     workers              = "auto",    # processes drawing graphs and writing flag tables: "auto" (cores - 1, 1 per 0.6 GB of free memory, max 6) or a number; 1 = none
     # --- issue rules (ipm_scorecard): which differences become issues, and the team priority ---
     recent_weeks      = 3,     # descriptive issues (interview length, completion, 'don't know'...) use the last n weeks

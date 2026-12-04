@@ -49,3 +49,16 @@ test_that("near-copies and fewer-answers checks raise a planted interviewer", {
   d$raw$hh <- h; f1 <- fewer_answers(ipm_prepare(d, cfg, quiet = TRUE))
   expect_equal(f1$interviewers$interv[1], iv); expect_true(f1$interviewers$raised[1])
 })
+
+test_that("answer-pattern checks run only when the option is on", {
+  dir <- make_synth(); cfg <- mics7_autoconfig(dir, "Synthetic")
+  cfg$period$start <- "2026-01-05"; cfg$period$days <- 30
+  cfg$datasets$hh$flag_modules <- "HC*"; cfg$results_dir <- file.path(dir, "results")
+  expect_false(isTRUE(normalise_config(cfg)$options$answer_checks))
+  progs <- character(); pr <- function(m) progs <<- c(progs, m)
+  r0 <- run_ipm(cfg, write = FALSE, progress = pr, keep_data = FALSE)
+  expect_null(r0$uniform); expect_null(r0$copycheck); expect_null(r0$fewercheck); expect_false(any(grepl("trial", progs)))
+  cfg$options$answer_checks <- TRUE; progs <- character()
+  r1 <- run_ipm(cfg, write = FALSE, progress = pr, keep_data = FALSE)
+  expect_true(any(grepl("too-uniform answers (trial)", progs, fixed = TRUE)))
+})

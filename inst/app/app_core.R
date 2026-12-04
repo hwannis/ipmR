@@ -1854,30 +1854,33 @@ ipm_server <- function(input, output, session) {
   trial_dt <- function(tab, th) DT::datatable(tab, rownames = FALSE, selection = "single", filter = "top", fillContainer = FALSE, options = list(pageLength = 15, scrollX = TRUE)) |>
     DT::formatStyle("Score", color = DT::styleInterval(th - 1e-9, c("inherit", prio_col[["High"]])), fontWeight = "bold")
   ds_name <- function(x) vapply(x, function(n) rv$res$cfg$datasets[[n]]$label %||% n, "")
+  observe({ r <- rv$res                                  # the trial tab only when the checks were run (option answer_checks)
+    on <- !is.null(r) && (!is.null(r$uniform) || !is.null(r$copycheck) || !is.null(r$fewercheck))
+    if (on) nav_show("restabs", "uniform") else nav_hide("restabs", "uniform") })
 
   cop <- reactive({ u <- rv$res$copycheck; req(u, nrow(u$interviewers)); u })
   output$cop_kpis <- renderUI(trial_kpis(rv$res$copycheck, "No score: run the analysis with the flag analysis on, and at least 5 interviewers with 5 completed questionnaires or more in the flag period.", "questionnaires compared"))
   output$cop_plot <- renderPlot(trial_plot(cop(), "Near-copies of questionnaires by interviewer"))
   cop_tab <- reactive({ s <- cop()$interviewers
-    s[, .(Team = team_label, Interviewer = interviewer, Score = round(score, 1), Raised = ifelse(raised, "yes", ""), Questionnaires = questionnaires,
-          `Closest match, mean %` = round(match, 1), `Closest match, highest %` = round(max_match, 1), `Questionnaires 90%+ alike` = over90)] })
+    s[, .(Team = team_label, Interviewer = interviewer, Score = round(score, 1), Raised = ifelse(raised, "yes", ""), `Highest in` = ds_name(worst), Records = questionnaires,
+          `Closest match, mean %` = round(match, 1), `Typical %` = round(typical, 1), `Closest match, highest %` = round(max_match, 1), `Records 90%+ alike` = over90)] })
   output$cop_dt <- DT::renderDT(trial_dt(cop_tab(), cop()$settings$threshold))
   output$cop_detail <- renderUI({ u <- cop(); i <- input$cop_dt_rows_selected
     if (!length(i)) return(div(class = "small-note", style = "margin:8px 0", "Click an interviewer in the table to see the questionnaires behind the score."))
     h <- u$interviewers[i]
     m <- u$datasets[interv == h$interv][, .(Questionnaire = ds_name(dataset), Completed = questionnaires, Questions = questions,
-              `Closest match, mean %` = round(match, 1), `Closest match, highest %` = round(max_match, 1), `90%+ alike` = over90)]
+              `Closest match, mean %` = round(match, 1), `Typical %` = round(typical, 1), Score = round(score, 1), `Closest match, highest %` = round(max_match, 1), `90%+ alike` = over90)]
     tagList(tags$h5(class = "sch", sprintf("Interviewer %s, team %s: score %.1f", h$interviewer, h$team_label, h$score)),
-      div(class = "small-note", sprintf("On average a questionnaire of this interviewer has %.1f%% of its answers identical to the interviewer's most similar other questionnaire; the typical interviewer of the survey has %.1f%%.", h$match, u$settings$median)),
+      div(class = "small-note", sprintf("The score comes from the %s questionnaire: on average a record of this interviewer has %.1f%% of its answers identical to the interviewer's most similar other record; the typical interviewer has %.1f%%.", ds_name(h$worst), h$match, h$typical)),
       renderTable(m, na = "", digits = 1))
   })
-  output$cop_method <- renderUI({ st <- rv$res$copycheck$settings %||% list(threshold = 3.5, min_records = 5, min_vars = 20, max_values = 15)
+  output$cop_method <- renderUI({ st <- rv$res$copycheck$settings %||% list(threshold = 3.5, min_records = 10, min_vars = 20, max_records = 300)
     card(card_header("How the score is calculated"),
-      tags$p(tags$b("Data. "), "Completed questionnaires of the flag period, in the women's and under-5 questionnaires (the ones tested; other surveys: all questionnaires with flag modules). Questions as for Too-uniform answers: flag modules, numbers with 2 to ", st$max_values,
-             " different answers, without the cover panel. A questionnaire type is used when it has at least ", st$min_vars, " such questions, and an interviewer when they have at least ", st$min_records, " completed questionnaires of it."),
+      tags$p(tags$b("Data. "), "Completed records of the flag period in every questionnaire with flag modules (household, household members, women, men, children, ...). All the numbers of the flag modules with at least 2 different answers, including ages, counts and measurements; left out: the cover panel (ids, dates, times, result), text answers and the variables ignored in Setup. A questionnaire is used when it has at least ", st$min_vars, " such questions, and an interviewer when they have at least ", st$min_records,
+             " completed records of it. Above ", st$max_records %||% 300, " records of one interviewer (household members), an even spread of ", st$max_records %||% 300, " is compared, to keep the time down."),
       tags$p(tags$b("Step 1, one questionnaire. "), "It is compared with every other questionnaire of the same interviewer in the period: match = share of the questions with the same answer (a question left empty in both counts as the same). The closest match is kept."),
-      tags$p(tags$b("Step 2, the interviewer. "), "Mean of the closest matches over the interviewer's questionnaires (weighted by questionnaires when there are several types)."),
-      tags$p(tags$b("Step 3, compared with the other interviewers. "), "score = (mean − median of the interviewers) / MAD, as for Too-uniform answers; raised at ", st$threshold, " or more."),
+      tags$p(tags$b("Step 2, the interviewer. "), "Mean of the closest matches over the interviewer's records of that questionnaire."),
+      tags$p(tags$b("Step 3, compared with the other interviewers. "), "For each questionnaire (with 5 interviewers or more): score = (mean − median of the interviewers) / MAD, as for Too-uniform answers. The interviewer keeps their highest score over the questionnaires, so copying only one questionnaire (for example the women's) is not hidden by the others; raised at ", st$threshold, " or more."),
       tags$p(tags$b("Limits. "), "Households and women of the same area are alike, so matches of 70-90% are normal; the check looks for interviewers well above the others. A copied questionnaire that was then changed a lot looks normal, and so does one copied from another interviewer's questionnaire."))
   })
 
@@ -1885,24 +1888,24 @@ ipm_server <- function(input, output, session) {
   output$few_kpis <- renderUI(trial_kpis(rv$res$fewercheck, "No score: run the analysis with the flag analysis on, and at least 5 interviewers with 5 completed questionnaires or more in the flag period.", "questionnaires compared"))
   output$few_plot <- renderPlot(trial_plot(few(), "Fewer answers than team-mates by interviewer"))
   few_tab <- reactive({ s <- few()$interviewers
-    s[, .(Team = team_label, Interviewer = interviewer, Score = round(score, 1), Raised = ifelse(raised, "yes", ""), Questionnaires = questionnaires,
-          `Answers, % of team-mates` = round(pct_of_team, 1))] })
+    s[, .(Team = team_label, Interviewer = interviewer, Score = round(score, 1), Raised = ifelse(raised, "yes", ""), `Highest in` = ds_name(worst), Records = questionnaires,
+          `Answers, % of team-mates` = round(pct_of_team, 1), `Typical %` = round(100 * typical, 1))] })
   output$few_dt <- DT::renderDT(trial_dt(few_tab(), few()$settings$threshold))
   output$few_detail <- renderUI({ u <- few(); i <- input$few_dt_rows_selected
     if (!length(i)) return(div(class = "small-note", style = "margin:8px 0", "Click an interviewer in the table to see the questionnaires behind the score."))
     h <- u$interviewers[i]
     m <- u$datasets[interv == h$interv][, .(Questionnaire = ds_name(dataset), Completed = questionnaires, Questions = questions,
-              `Answered per questionnaire` = round(answered, 1), `Team-mates` = round(team_answered, 1), `% of team-mates` = round(100 * ratio, 1))]
+              `Answered per questionnaire` = round(answered, 1), `Team-mates` = round(team_answered, 1), `% of team-mates` = round(100 * ratio, 1), `Typical %` = round(100 * typical, 1), Score = round(score, 1))]
     tagList(tags$h5(class = "sch", sprintf("Interviewer %s, team %s: score %.1f", h$interviewer, h$team_label, h$score)),
-      div(class = "small-note", sprintf("This interviewer's questionnaires have %.1f%% of the answers of team-mates' questionnaires; the typical interviewer of the survey has %.1f%%.", h$pct_of_team, 100 * u$settings$median)),
+      div(class = "small-note", sprintf("The score comes from the %s questionnaire: this interviewer's records have %.1f%% of the answers of team-mates' records; the typical interviewer has %.1f%%.", ds_name(h$worst), h$pct_of_team, 100 * h$typical)),
       renderTable(m, na = "", digits = 1))
   })
-  output$few_method <- renderUI({ st <- rv$res$fewercheck$settings %||% list(threshold = 3.5, min_records = 5, min_vars = 20, max_values = 15)
+  output$few_method <- renderUI({ st <- rv$res$fewercheck$settings %||% list(threshold = 3.5, min_records = 10, min_vars = 20, max_records = 300)
     card(card_header("How the score is calculated"),
-      tags$p(tags$b("Data. "), "Same questionnaires and questions as Near-copies. An interviewer is used when they have at least ", st$min_records, " completed questionnaires of a type and team-mates with questionnaires of that type."),
+      tags$p(tags$b("Data. "), "Same questionnaires and questions as Near-copies, also counting questions that have a single answer when filled in (a section's follow-up questions are often like that). An interviewer is used when they have at least ", st$min_records, " completed records of a questionnaire and team-mates with records of it."),
       tags$p(tags$b("Step 1, one questionnaire. "), "answered = the number of those questions with an answer (not empty). Skipping a section by answering \"no\" to its filter question leaves its follow-up questions empty."),
-      tags$p(tags$b("Step 2, the interviewer. "), "ratio = the interviewer's mean answered per questionnaire / the team-mates' mean (team-mates work in the same areas, so households are comparable). Weighted mean over the questionnaire types."),
-      tags$p(tags$b("Step 3, compared with the other interviewers. "), "score = (median ratio − ratio) / MAD, so fewer answers give a higher score; raised at ", st$threshold, " or more."),
+      tags$p(tags$b("Step 2, the interviewer. "), "ratio = the interviewer's mean answered per questionnaire / the team-mates' mean (team-mates work in the same areas, so households are comparable), for each questionnaire."),
+      tags$p(tags$b("Step 3, compared with the other interviewers. "), "For each questionnaire (with 5 interviewers or more): score = (median ratio − ratio) / MAD, so fewer answers give a higher score. The interviewer keeps their highest score over the questionnaires; raised at ", st$threshold, " or more."),
       tags$p(tags$b("Limits. "), "An interviewer whose households really have fewer eligible members or fewer events (a different area from team-mates) also has fewer answers. Skipping only one short section changes the count little. Interview length (Interview times) is a related check."))
   })
 
@@ -1923,13 +1926,14 @@ ipm_server <- function(input, output, session) {
     tags$table(class = "table table-sm", style = "max-width:900px",
       tags$thead(tags$tr(lapply(c("How they faked", "Share faked", "Current question flags", "Too-uniform", "Near-copies", "Fewer answers", "Any of the three"), tags$th))),
       tags$tbody(lapply(list(
-        c("Team's usual answer everywhere", "50%", "5", "33", "5", "0", "36"), c("", "100%", "48", "81", "60", "0", "86"),
-        c("Usual answer 70% of the time, otherwise real answers", "50%", "1", "9", "0", "0", "10"), c("", "100%", "17", "60", "5", "0", "62"),
-        c("Skips sections ('no' to filter questions)", "50%", "9", "0", "0", "4", "12"), c("", "100%", "23", "1", "4", "31", "47"),
-        c("Copies own questionnaires (5% changed)", "50%", "5", "0", "25", "3", "29"), c("", "100%", "24", "4", "51", "4", "63"),
+        c("Team's usual answer everywhere", "50%", "5", "32", "5", "0", "35"), c("", "100%", "48", "81", "51", "0", "84"),
+        c("Usual answer 70% of the time, otherwise real answers", "50%", "1", "9", "0", "0", "10"), c("", "100%", "17", "59", "4", "0", "61"),
+        c("Skips sections ('no' to filter questions)", "50%", "8", "0", "0", "5", "13"), c("", "100%", "22", "0", "7", "35", "51"),
+        c("Copies own questionnaires (5% changed)", "50%", "4", "0", "16", "2", "21"), c("", "100%", "25", "2", "37", "4", "53"),
         c("Plausible answers drawn from real ones", "50% / 100%", "0", "0", "0", "0", "0"),
-        c("Usual answer in 3 modules only", "100%", "5", "10", "0", "0", "14")), function(v) tags$tr(lapply(v, tags$td))))),
-    tags$p("In the original data, of 3,194 interviewers, too-uniform answers raised 15, near-copies 4 and fewer answers 7 (current question flags: 1,073)."),
+        c("Usual answer in 3 modules only", "100%", "6", "10", "0", "0", "14")), function(v) tags$tr(lapply(v, tags$td))))),
+    tags$p("In the original data, of 3,194 interviewers, too-uniform answers raised 15, near-copies 18 and fewer answers 34: about 1% of interviewers, one or two per survey (current question flags: 1,073)."),
+    tags$p(tags$b("Threshold. "), "Near-copies and fewer answers score each questionnaire separately and keep the interviewer's highest score, so a faker of one questionnaire is not hidden by the others; it also raises a few more interviewers. A threshold of 4 for near-copies and 4.5 for fewer answers would bring the original data down to 7 and 8, but would catch a third to a half fewer fakers (near-copies: 25% instead of 37% of full copiers; fewer answers: 13% instead of 35% of full skippers), so 3.5 is kept."),
     tags$p(tags$b("Reading. "), "Each check catches its own way of faking and together they catch about half or more of interviewers who fake all their questionnaires. Part-time faking is mostly missed, and faking with plausible, varied answers is not caught by any check of answer patterns: back-checks, observation and GPS or timing data remain needed.")))
 
   # ---------- results: AI action plan and questions ----------

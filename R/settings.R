@@ -25,6 +25,8 @@ ipm_param_spec <- function() {
                    help = "Week 1 of each questionnaire starts on its own first busy day, or on that of the household questionnaire for all."),
     stata_compat = p("flags", "Stata-compatible numbers", "lgl",
                      help = "Reproduces the Stata IPM exactly: the period covers one day more, records up to 6 days before week 1 count in week 1, and the minimum counts records."),
+    answer_checks = p("flags", "Answer-pattern checks (trial)", "lgl",
+                      help = "Also runs three trial checks for questionnaires filled in without asking (too-uniform answers, near-copies, fewer answers than team-mates), shown in their own Results tab. Off by default: adds some seconds to a minute to the run."),
     recent_weeks = p("rules", "Weeks for the descriptive issues", "int", 1, 12, 1,
                      "Interview length, completion, 'don't know', household listing, birth history, anthropometry and FL issues use the last n weeks."),
     rule_sw_share = p("rules", "Questionnaire problem: share of teams", "num", 0.2, 1, 0.05,
