@@ -1853,7 +1853,8 @@ ipm_server <- function(input, output, session) {
   }
   trial_dt <- function(tab, th) DT::datatable(tab, rownames = FALSE, selection = "single", filter = "top", fillContainer = FALSE, options = list(pageLength = 15, scrollX = TRUE)) |>
     DT::formatStyle("Score", color = DT::styleInterval(th - 1e-9, c("inherit", prio_col[["High"]])), fontWeight = "bold")
-  ds_name <- function(x) vapply(x, function(n) rv$res$cfg$datasets[[n]]$label %||% n, "")
+  ds_labels <- c(hh = "Household", hl = "Household members", wm = "Women", mn = "Men", ch = "Children under 5", fs = "Children 5-17", bh = "Birth history", tn = "Mosquito nets", mm = "Maternal mortality", fg = "FGM (daughters)")
+  ds_name <- function(x) vapply(x, function(n) rv$res$cfg$datasets[[n]]$label %||% (if (n %in% names(ds_labels)) ds_labels[[n]] else toupper(n)), "")
   observe({ r <- rv$res                                  # the trial tab only when the checks were run (option answer_checks)
     on <- !is.null(r) && (!is.null(r$uniform) || !is.null(r$copycheck) || !is.null(r$fewercheck))
     if (on) nav_show("restabs", "uniform") else nav_hide("restabs", "uniform") })
@@ -1862,7 +1863,7 @@ ipm_server <- function(input, output, session) {
   output$cop_kpis <- renderUI(trial_kpis(rv$res$copycheck, "No score: run the analysis with the flag analysis on, and at least 5 interviewers with 5 completed questionnaires or more in the flag period.", "questionnaires compared"))
   output$cop_plot <- renderPlot(trial_plot(cop(), "Near-copies of questionnaires by interviewer"))
   cop_tab <- reactive({ s <- cop()$interviewers
-    s[, .(Team = team_label, Interviewer = interviewer, Score = round(score, 1), Raised = ifelse(raised, "yes", ""), `Highest in` = ds_name(worst), Records = questionnaires,
+    s[, .(Team = team_label, Interviewer = interviewer, Score = round(score, 1), Raised = ifelse(raised, "yes", ""), `Highest in` = ds_name(worst), `Records in it` = questionnaires,
           `Closest match, mean %` = round(match, 1), `Typical %` = round(typical, 1), `Closest match, highest %` = round(max_match, 1), `Records 90%+ alike` = over90)] })
   output$cop_dt <- DT::renderDT(trial_dt(cop_tab(), cop()$settings$threshold))
   output$cop_detail <- renderUI({ u <- cop(); i <- input$cop_dt_rows_selected
@@ -1888,7 +1889,7 @@ ipm_server <- function(input, output, session) {
   output$few_kpis <- renderUI(trial_kpis(rv$res$fewercheck, "No score: run the analysis with the flag analysis on, and at least 5 interviewers with 5 completed questionnaires or more in the flag period.", "questionnaires compared"))
   output$few_plot <- renderPlot(trial_plot(few(), "Fewer answers than team-mates by interviewer"))
   few_tab <- reactive({ s <- few()$interviewers
-    s[, .(Team = team_label, Interviewer = interviewer, Score = round(score, 1), Raised = ifelse(raised, "yes", ""), `Highest in` = ds_name(worst), Records = questionnaires,
+    s[, .(Team = team_label, Interviewer = interviewer, Score = round(score, 1), Raised = ifelse(raised, "yes", ""), `Highest in` = ds_name(worst), `Records in it` = questionnaires,
           `Answers, % of team-mates` = round(pct_of_team, 1), `Typical %` = round(100 * typical, 1))] })
   output$few_dt <- DT::renderDT(trial_dt(few_tab(), few()$settings$threshold))
   output$few_detail <- renderUI({ u <- few(); i <- input$few_dt_rows_selected

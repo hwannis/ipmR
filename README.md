@@ -33,7 +33,7 @@ Latest release from GitHub:
 ```r
 install.packages("remotes")
 remotes::install_github("hwannis/ipmR")                 # latest version on main
-remotes::install_github("hwannis/ipmR@v0.4.4")          # or a given release
+remotes::install_github("hwannis/ipmR@v0.9.1")          # or a given release
 ```
 
 The app also needs `install.packages(c("shiny", "bslib", "DT", "ragg", "httr2", "commonmark", "callr"))`; httr2 and commonmark are only needed for the AI features, callr runs long tasks in the background so that they do not block other users.
@@ -41,7 +41,7 @@ The app also needs `install.packages(c("shiny", "bslib", "DT", "ragg", "httr2", 
 To install without GitHub access, download `ipmR_<version>.tar.gz` from the [Releases](https://github.com/hwannis/ipmR/releases) page, then:
 
 ```r
-install.packages("ipmR_0.4.4.tar.gz", repos = NULL, type = "source")
+install.packages("ipmR_0.9.1.tar.gz", repos = NULL, type = "source")
 ```
 
 Every release also carries `ipm_shinyapp.zip`, the stand-alone bundle for shinyapps.io. To run the app on your own server with Docker (OMV, Proxmox, cloud VM), see [`deploy/README.md`](deploy/README.md). Changes are listed in [`NEWS.md`](NEWS.md).

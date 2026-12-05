@@ -146,7 +146,7 @@ trial_score <- function(D, col, sign = 1) {
 # interviewer = the questionnaire with the highest score (a faker of one questionnaire is not hidden by the others)
 trial_worst <- function(D, cols) {
   W <- D[!is.na(score)]; if (!nrow(W)) return(NULL)
-  W <- W[order(interv, -score)][, c(list(questionnaires = sum(questionnaires), worst = dataset[1], score = score[1], typical = typical[1]), lapply(.SD, `[`, 1)), by = interv, .SDcols = cols]
+  W <- W[order(interv, -score)][, c(list(questionnaires = questionnaires[1], all_records = sum(questionnaires), worst = dataset[1], score = score[1], typical = typical[1]), lapply(.SD, `[`, 1)), by = interv, .SDcols = cols]
   if (nrow(W) < 5) NULL else W
 }
 

@@ -1,23 +1,23 @@
-# ipmR (development version)
+# ipmR 0.9.1
 
-**Answer-pattern checks, per questionnaire (0.9.0.9004)**
-* The checks are now optional and off by default: **Answer-pattern checks (trial)** under Advanced analysis (option `answer_checks`). When off, they are not computed and their Results tab is hidden.
-* **Near-copies** and **Fewer answers** now use every questionnaire with flag modules (household, members, women, men, children ...) and all their numeric questions (cover panel left out), with at least 10 records per interviewer and questionnaire. Each questionnaire is scored on its own and the interviewer keeps the highest score, so faking a single questionnaire is not hidden by the others. The interviewer table shows the questionnaire behind the score and the typical value.
-* Retested on 34 surveys: near-copies catches 37% of interviewers copying all their questionnaires and fewer answers 35% of those skipping sections (53% and 51% with the three checks together); in the original data they raise 18 and 34 of 3,194 interviewers (about 1%). A higher threshold would raise fewer but catch a third to a half fewer fakers; the test results are in the tab.
+Clearer data loading, a fix to the water quality field check table, and three trial checks for questionnaires filled in without asking (off by default).
 
-**Answer-pattern checks, trial (0.9.0.9003)**
-* New Results tab **Answer-pattern checks (trial)** with three checks for questionnaires filled in without asking, each with its chart, interviewer table, details on click and the method: **Too-uniform answers** (the team's most common answer recorded more often than team-mates, over all flag-module questions), **Near-copies** (an interviewer's questionnaires much more alike than other interviewers'), **Fewer answers** (fewer questions answered per questionnaire than team-mates, as when sections are skipped by answering "no" to filter questions). An interviewer is raised at a robust z of 3.5 or more.
-* Tested on 34 MICS6/MICS7 surveys with planted fakers of six kinds: the three checks together catch 47-86% of interviewers faking all their questionnaires in the ways they target (current question flags: 17-48%), and raise 26 of 3,194 interviewers in the original data. Faking with plausible varied answers is not caught. The test results are shown in the tab.
-* The checks are computed with the flag analysis (`uniform_answers()`, `copy_answers()`, `fewer_answers()`); they are not yet used in the briefing, scorecard or action plan.
-
-**Loading the data (0.9.0.9002)**
+**Loading the data**
 * **What was found** now says what each file is, recognised from its content (household questionnaire, household members, women, birth history, maternal mortality ...) and what it is linked to, and lists the usual MICS7 files not loaded with what is lost without them (e.g. "bh.sav (birth history): without it, no children ever born, birth history and under-5 deaths (F10, F11)"); files that are only used in some surveys (tn, fg, mm, mn) are listed apart (#86).
 * Only a linked file uploaded (e.g. bh.sav alone): instead of "No MICS questionnaire detected", the app says what the file is and what to add ("bh.sav is the birth history. Add wm.sav (women's questionnaire) and hh.sav (household questionnaire) ..."). A linked file whose questionnaire is missing (bh.sav without wm.sav) is flagged (#86).
 * The same questionnaire uploaded twice (hh.sav and "hh (1).sav", hh.sav and an older hh export, hh.sav and hh.dta): one is used - the one with the latest interview, then the most records, then the plain name - and the other is listed as ignored, with why. Before, both were read (#86).
 * Dropping more files now adds them to those already loaded (a file with the same name is replaced), so a missing file can be added afterwards; **Clear the data** starts again with a new export. Before, each drop replaced all the files (#86).
 
-**Field check tables (0.9.0.9001)**
+**Field check tables**
 * F8Q: the blank test columns count only the households selected for the blank test - E. coli detected, E. coli not detected, households selected for blank testing and % of blank tests with E. coli; the "Test not conducted" column (households not selected) is removed, as in the MICS7 table (#85).
+
+**Answer-pattern checks (trial, off by default)**
+* New option **Answer-pattern checks (trial)** under Advanced analysis > Flag tests (`answer_checks`, off by default). When on, three checks for questionnaires filled in without asking are computed with the flag analysis and shown in a Results tab of the same name (hidden when off), each with its chart, interviewer table, details on click and the method (#87):
+  * **Too-uniform answers**: the team's most common answer recorded more often than team-mates, over all flag-module questions.
+  * **Near-copies**: an interviewer's questionnaires much more alike than other interviewers'.
+  * **Fewer answers**: fewer questions answered per questionnaire than team-mates, as when sections are skipped by answering "no" to filter questions.
+* Near-copies and fewer answers use every questionnaire with flag modules (household, members, women, men, children ...) and all their numeric questions (cover panel left out). Each questionnaire is scored on its own (robust z over the interviewers) and the interviewer keeps the highest score, so faking a single questionnaire is not hidden by the others; the table shows the questionnaire behind the score, its records and the typical value. An interviewer is raised at a score of 3.5 or more.
+* Tested on 34 MICS6/MICS7 surveys with planted fakers: near-copies catches 37% of interviewers copying all their questionnaires and fewer answers 35% of those skipping sections; the three checks together catch 51-84% of interviewers faking all their questionnaires in the ways they target (current question flags: 17-48%). In the original data they raise about 1% of interviewers. Faking with plausible varied answers is not caught. The test results are shown in the tab. In R: `uniform_answers()`, `copy_answers()`, `fewer_answers()`; not yet used in the briefing, scorecard or action plan.
 
 # ipmR 0.9.0
 

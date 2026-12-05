@@ -133,5 +133,11 @@ Source: PM = Pierre Martel's review (Oct 2026), HW = Hrair, CL = found while tes
 | 82 | No way to look at a variable that was not flagged (e.g. "what does HC3 look like in team 2?", "how many don't know on WB4?"): Data explorer page with frequencies, numbers, last digit and break-down by team, interviewer, week or another variable, with a test. | HW | done (0.9.0) |
 | 83 | The MICS7 Field Check Tables were only produced in SPSS by the central office (syntaxes F1-F20, targets.sps): Field check tables page with the same tables by team or interviewer, the targets as parameters, a summary grid of the targets not met, graphs, a performance overview by halves of fieldwork and the Excel workbook. | HW | done (0.9.0) |
 | 84 | The question and module flag summaries could only be seen in the app (a colleague asked for a download to share them): "Flag summary to share (HTML)" and "Question and module flags (Excel)" on the Questionnaire page. | HW | done (0.9.0) |
-| 85 | F8Q showed "Test not conducted" under the blank test: households not selected for the blank test were counted. The blank test now shows E. coli detected, not detected, households selected and % with E. coli only. | HW | done (dev) |
-| 86 | Uploading only bh.sav gave "No MICS questionnaire detected", nothing said which usual files were missing, the same questionnaire uploaded twice was read twice, and each drop replaced the files already loaded: each file is now named (what it is, what it is linked to), missing files are listed with what is lost, duplicates are resolved and reported, and drops add files (Clear the data to start again). | HW | done (dev) |
+
+## 0.9.1
+
+| # | Issue | Source | Status |
+|---|---|---|---|
+| 85 | F8Q showed "Test not conducted" under the blank test: households not selected for the blank test were counted. The blank test now shows E. coli detected, not detected, households selected and % with E. coli only. | HW | done (0.9.1) |
+| 86 | Uploading only bh.sav gave "No MICS questionnaire detected", nothing said which usual files were missing, the same questionnaire uploaded twice was read twice, and each drop replaced the files already loaded: each file is now named (what it is, what it is linked to), missing files are listed with what is lost, duplicates are resolved and reported, and drops add files (Clear the data to start again). | HW | done (0.9.1) |
+| 87 | No check for questionnaires filled in without asking beyond the per-question flags: three trial answer-pattern checks (too-uniform answers, near-copies, fewer answers), scored per questionnaire, off by default (`answer_checks`), tested on 34 surveys with planted fakers. Not yet used in the briefing, scorecard or plan. | HW | done (0.9.1) |
